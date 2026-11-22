@@ -7,7 +7,8 @@ import "Logic.js" as Logic
 
 // A bar button and a panel: type a code, see what the check command prints
 // for it; a second button asks the same command for the item's intercom
-// calls. The command and what it checks in detail live in
+// calls, a third the same check with a packet loss measurement (slower).
+// The command and what it checks in detail live in
 // ~/.local/bin/logos-check, outside this public repo.
 Panel {
   id: root
@@ -18,6 +19,7 @@ Panel {
   property var result: null
   property string code: ""       // the validated code the result is for
   property bool intercom: false  // the running command is the deeper check
+  property bool loss: false      // the running command also measures packet loss
   property var extra: null       // its result, shown under the main one
 
   readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
@@ -36,20 +38,23 @@ Panel {
     return root.foreground
   }
 
-  function run(text, intercom) {
+  // mode: "" the check, "intercom" its calls (shown under it), "loss" the check with packet loss (replaces it)
+  function run(text, mode) {
     if (proc.running) return
+    var intercom = mode === "intercom"
     var code = String(text).trim()
     extra = null
     if (!intercom) result = null
     if (!Logic.validCode(code)) { errorKey = "error.invalid"; return }
     errorKey = ""
     running = true
-    root.intercom = !!intercom
+    root.intercom = intercom
+    root.loss = mode === "loss"
     if (!intercom) root.code = code
     // The code only ever lands in "$1", which bash expands without reading it
     // as shell. bash rather than the command itself, so a missing command
     // still ends as a process that exits and reports through stdout below.
-    proc.command = ["bash", "-c", 'exec timeout 120 "$HOME/.local/bin/logos-check" --json ' + (intercom ? "--intercom " : "") + '-- "$1"', "bash", code]
+    proc.command = ["bash", "-c", 'exec timeout 120 "$HOME/.local/bin/logos-check" --json ' + (intercom ? "--intercom " : "") + (root.loss ? "--loss " : "") + '-- "$1"', "bash", code]
     proc.running = true
   }
 
@@ -151,7 +156,7 @@ Panel {
           Text {
             visible: text !== ""
             textFormat: Text.PlainText
-            text: root.running ? strings.t("running") : (root.errorKey !== "" ? strings.t(root.errorKey) : "")
+            text: root.running ? strings.t(root.loss ? "running.loss" : "running") : (root.errorKey !== "" ? strings.t(root.errorKey) : "")
             color: root.dim
             font.family: root.fontFamily
             font.pixelSize: Style.font.body
@@ -188,13 +193,25 @@ Panel {
             font.bold: true
           }
 
-          Button {
+          Row {
             visible: Logic.single(root.code, root.result)
-            text: strings.t("intercom")
-            bordered: true
-            foreground: root.foreground
-            fontFamily: root.fontFamily
-            onClicked: root.run(root.code, true)
+            spacing: Style.space(6)
+
+            Button {
+              text: strings.t("intercom")
+              bordered: true
+              foreground: root.foreground
+              fontFamily: root.fontFamily
+              onClicked: root.run(root.code, "intercom")
+            }
+
+            Button {
+              text: strings.t("loss")
+              bordered: true
+              foreground: root.foreground
+              fontFamily: root.fontFamily
+              onClicked: root.run(root.code, "loss")
+            }
           }
 
           Repeater {
