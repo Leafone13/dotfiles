@@ -1,0 +1,10 @@
+[Unit]
+Description=One line a minute about memory, swap and pressure, for finding the cause of hard freezes
+
+[Service]
+ExecStart=%h/.local/bin/freeze-watch
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
