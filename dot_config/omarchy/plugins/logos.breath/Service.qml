@@ -17,7 +17,7 @@ Item {
   property real waveEvery: 4       // breaths between two lights climbing the tree
   property real waveStrength: 2.1
   property real rippleStrength: 0.9 // how much brighter the scene's own lights get as that light passes on to the moon
-  property real mistStrength: 60   // mask pixels the sky travels in 45 s
+  property real mistStrength: 60   // mask pixels the sky travels in 36 s
   property real rippleLarge: 0.2    // the share of it a large bright thing takes (the moon): in full it outshone the emblem
   property real creatureRipple: 0.25 // the share of that the creature takes: in full the owl flares
   property real moteStrength: 1.8  // any strength at 0 switches that effect off

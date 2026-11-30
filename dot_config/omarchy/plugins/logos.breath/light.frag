@@ -49,7 +49,7 @@ void main() {
     // and only the smooth sky around it stretches. Every texture is read through the same shifted point, or
     // the light would slide off the paint.
     float turn = TAU * t / 3600.0;  // one full turn per hour
-    vec2 lean = parallax * vec2(0.6 * sin(turn * 71.0) + 0.4 * sin(turn * 43.0 + 1.3), 0.3 * sin(turn * 53.0 + 0.5));
+    vec2 lean = parallax * vec2(0.6 * sin(turn * 59.0) + 0.4 * sin(turn * 37.0 + 1.3), 0.3 * sin(turn * 47.0 + 0.5));
     // the emblem's plate (0.5) is where the eye rests and stays put: nearer things go one way, the sky the
     // other. A thing sliding against the screen's frame reads as a moving texture, against its backdrop as depth.
     vec2 uv = qt_TexCoord0 + (texture(depth, qt_TexCoord0).r - 0.5) * lean / vec2(1920.0, 1080.0);
@@ -65,18 +65,18 @@ void main() {
                      texture(mask, uv + vec2(0, e.y)).g - texture(mask, uv - vec2(0, e.y)).g);
     vec2 along = length(out_) > 0.002 ? normalize(vec2(-out_.y, out_.x)) : vec2(0.0);
     vec2 reach = along * m.b * mistStrength / vec2(1920.0, 1080.0);
-    float cycle = turn * 80.0 / TAU + noise(px / 260.0);  // 45 s, out of step from place to place
+    float cycle = turn * 100.0 / TAU + noise(px / 260.0);  // 36 s, out of step from place to place
     float p1 = fract(cycle), p2 = fract(cycle + 0.5);
     // the creature breathes: its body is drawn from a little nearer its feet, so it rises and swells.
     // It sits in a still zone, so the drift above is zero here and the two never fight.
     vec3 l = texture(life, uv).rgb;
     vec2 at = uv - (l.rg - 127.0 / 255.0) * 400.0 * owl / vec2(1920.0, 1080.0);
     // a bough stirs: a small turn around the point it hangs from, the tips a little behind the base, in
-    // gusts that come every minute and a half and leave it nearly at rest between them
+    // gusts that come every 72 s and leave it nearly at rest between them
     vec2 arm = (texture(sway, uv).rg - 127.0 / 255.0) * 800.0;
     float lag = length(arm) / 150.0;
-    at -= arm * swayStrength * (0.3 + 0.7 * (0.5 + 0.5 * sin(turn * 40.0)))
-          * (0.6 * sin(turn * 450.0 - lag) + 0.4 * sin(turn * 277.0 - 1.7 * lag + 1.0)) / vec2(1920.0, 1080.0);
+    at -= arm * swayStrength * (0.3 + 0.7 * (0.5 + 0.5 * sin(turn * 50.0)))
+          * (0.6 * sin(turn * 563.0 - lag) + 0.4 * sin(turn * 346.0 - 1.7 * lag + 1.0)) / vec2(1920.0, 1080.0);
     vec3 c = mix(texture(art, at - reach * (p2 - 0.5)).rgb,
                  texture(art, at - reach * (p1 - 0.5)).rgb, 1.0 - abs(2.0 * p1 - 1.0));
     // a blink paints the eye over with the feathers beside it
