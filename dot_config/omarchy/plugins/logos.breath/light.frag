@@ -49,7 +49,7 @@ void main() {
     // and only the smooth sky around it stretches. Every texture is read through the same shifted point, or
     // the light would slide off the paint.
     float turn = TAU * t / 3600.0;  // one full turn per hour
-    vec2 lean = parallax * vec2(0.6 * sin(turn * 47.0) + 0.4 * sin(turn * 29.0 + 1.3), 0.3 * sin(turn * 37.0 + 0.5));
+    vec2 lean = parallax * vec2(0.6 * sin(turn * 71.0) + 0.4 * sin(turn * 43.0 + 1.3), 0.3 * sin(turn * 53.0 + 0.5));
     // the emblem's plate (0.5) is where the eye rests and stays put: nearer things go one way, the sky the
     // other. A thing sliding against the screen's frame reads as a moving texture, against its backdrop as depth.
     vec2 uv = qt_TexCoord0 + (texture(depth, qt_TexCoord0).r - 0.5) * lean / vec2(1920.0, 1080.0);
