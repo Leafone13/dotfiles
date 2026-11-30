@@ -69,17 +69,21 @@ Item {
   }
 
   // shortcut: the shell tells plugins nothing about a wallpaper change, so Omarchy's wallpaper daemon is
-  // asked every second which picture is up and whether anyone can see it; replace when the shell does
+  // asked every second which picture is up and whether anyone can see it; replace when the shell does.
+  // The lock is asked of this shell, not the daemon: the daemon serves one session only, and with a
+  // second Hyprland session it reports the other one's lock (the wallpaper stood still for three days)
   property bool unseen: false
   Process {
     id: status
-    command: ["owe", "status"]
+    command: ["sh", "-c", "owe status; echo; omarchy-shell lock isLocked"]
     stdout: StdioCollector {
       onStreamFinished: {
         var now = ({})
-        try { now = JSON.parse(text) } catch (e) {}
+        var lines = text.trim().split("\n")
+        try { now = JSON.parse(lines[0]) } catch (e) {}
         root.wallpaper = now.source_path || ""
-        root.unseen = !!(now.locked || now.monitors_off)
+        // no answer from the lock counts as not locked
+        root.unseen = lines[lines.length - 1].trim() === "true" || !!now.monitors_off
       }
     }
   }
