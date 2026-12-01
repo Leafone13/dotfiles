@@ -34,15 +34,17 @@
 # The whole of 0-moonlight.png (still: tree + owl + hill, moon, each painted petal; the owl; three petals;
 # the leaf cluster and the twig of the bough on the left; near: tree + owl + hill, the ground along the bottom;
 # nearer: the bough, the owl on its knoll; afloat: the five leaves in the sky on the right, larger = closer,
-# the leaf by the emblem and the three by the trunk; clouds: the bank under the moon):
+# the leaf by the emblem and two by the trunk; clouds: the bank under the moon. In sway, after the cluster and
+# the twig, each leaf of the bough turns on its own stalk as well (the groups add up), and so does the leaf
+# that hangs from the trunk on a long stalk: a leaf left still beside swaying ones jars):
 #   ./mask.sh ~/.config/omarchy/backgrounds/elune/0-moonlight.png 1293 666 484 \
 #     "polygon 0,0 840,0 840,140 460,260 300,410 450,500 450,730 670,865 1010,1080 0,1080 circle 1600,95 1600,205 circle 418,285 418,365 circle 224,346 224,436 circle 159,496 159,576 circle 580,636 580,716 circle 1764,245 1764,360 circle 1661,437 1661,535 circle 1738,686 1738,800 circle 1524,804 1524,900 circle 1339,850 1339,950" \
 #     "367 697  335 590 105 140  397.5 520.6 7" \
 #     "2353,326,230 2214,582,170 1786,1133,150" \
-#     "440 72  455 150 105 90  2   520 62  700 55 205 85  1" \
+#     "440 72  455 150 105 90  2   520 62  700 55 205 85  1   465 64  512 90 55 42  2.5   612 52  645 85 48 45  2   670 38  712 45 62 42  1   537 38  585 20 55 30  1   180 325  215 343 62 45  2.5" \
 #     "polygon 0,0 840,0 840,140 460,260 300,410 480,480 490,730 670,865 1010,1080 0,1080 polygon 900,1080 1010,1010 1400,1030 1700,990 1920,900 1920,1080" \
 #     "85 polygon 330,0 840,0 840,140 600,200 330,170 ; 80 ellipse 335,590 115,150 0,360 polygon 200,640 480,640 520,760 200,780" \
-#     "1764 245 80 85  1738 686 80 75  1661 437 60 60  1339 850 48 45  1524 804 52 35  580 636 38 90  418 285 36 100  224 346 45 100  159 496 30 100" \
+#     "1764 245 80 85  1738 686 80 75  1661 437 60 60  1339 850 48 45  1524 804 52 35  580 636 38 90  418 285 36 100  159 496 30 100" \
 #     "30 ellipse 1470,225 170,60 0,360"
 # After changing light.frag: /usr/lib/qt6/bin/qsb --qt6 -o light.frag.qsb light.frag
 # After any change here, in Service.qml or to a mask: omarchy restart shell (a running shell keeps what it loaded)
