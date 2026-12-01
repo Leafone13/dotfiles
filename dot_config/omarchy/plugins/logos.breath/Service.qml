@@ -35,6 +35,9 @@ Item {
   readonly property var demoWords: demoFile.text().trim().split(/\s+/)
   readonly property real demo: parseFloat(demoWords[0]) || 1
   readonly property real demoSpeed: parseFloat(demoWords[1]) || 1
+  // a third word makes what moves the painting travel farther (depth, lean, the bough's sway), light untouched:
+  // echo "1 3 3" = three times faster and farther. No more than 3: past that the picture bends at the trunk's edge
+  readonly property real demoMotion: Math.min(3, parseFloat(demoWords[2]) || 1)
 
   property real breathPhase: 0
   property real wave: 2
@@ -163,10 +166,10 @@ Item {
         property var petals: petalImage
         property var sway: swayImage
         property var depth: depthImage
-        // not scaled by the demo strength: six times this bends the picture at the trunk's edge
-        property real parallax: depthImage.status === Image.Ready ? root.parallax : 0
-        property real dolly: depthImage.status === Image.Ready ? root.dolly : 0
-        property real swayStrength: swayImage.status === Image.Ready ? root.swayStrength * root.demo : 0
+        // not scaled by the demo strength, only by its third word
+        property real parallax: depthImage.status === Image.Ready ? root.parallax * root.demoMotion : 0
+        property real dolly: depthImage.status === Image.Ready ? root.dolly * root.demoMotion : 0
+        property real swayStrength: swayImage.status === Image.Ready ? root.swayStrength * root.demo * root.demoMotion : 0
         property real petalStrength: petalImage.status === Image.Ready ? Math.min(1, root.petalStrength * root.demo) : 0
         visible: artImage.status === Image.Ready
         property real breathPhase: root.breathPhase
