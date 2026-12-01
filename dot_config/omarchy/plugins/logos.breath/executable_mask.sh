@@ -11,7 +11,7 @@
 #   (grey = stays), a small turn around the point it hangs from
 # and, when near is given, <wallpaper>.depth.png: flat plates, 0 = far, 0.5 = the emblem, 0.7 = near things,
 #   rising to 1 at the bottom edge (the ground comes toward the viewer); nearer and afloat add plates of their own
-# Usage: mask.sh <wallpaper> <centre-x> <centre-y> <radius> [still zones] [creature] [petals] [sway] [near] [nearer] [afloat]
+# Usage: mask.sh <wallpaper> <centre-x> <centre-y> <radius> [still zones] [creature] [petals] [sway] [near] [nearer] [afloat] [clouds]
 #   centre and radius: the emblem circle, in wallpaper pixels
 #   still zones: ImageMagick draw commands in mask pixels (1920x1080) for what must not move
 #   creature, in mask pixels: "feet-x feet-y  body-x body-y body-rx body-ry  eye-x eye-y eye-r";
@@ -28,10 +28,13 @@
 #   afloat: "x y r depth%" per thing, in mask pixels: the bright thing inside the circle (a painted leaf in
 #     the sky) gets a plate of its own shape. What shows as depth is a thing against open sky, so these do
 #     the most. Keep the circle clear of stars, the plate's fade inside the thing's still zone.
+#   clouds: "depth% draw commands ; ...": soft plates in the open sky, melting into it over 30 px (a cloud
+#     bank nearer than the moon behind it). Keep them low: the sky around them stretches.
 # Each petal's circle reaches 35 px past it: flowing sky nearer than its own travel shows the petal twice.
 # The whole of 0-moonlight.png (still: tree + owl + hill, moon, each painted petal; the owl; three petals;
 # the leaf cluster and the twig of the bough on the left; near: tree + owl + hill, the ground along the bottom;
-# nearer: the bough, the owl on its knoll; afloat: the five leaves in the sky on the right, larger = closer):
+# nearer: the bough, the owl on its knoll; afloat: the five leaves in the sky on the right, larger = closer,
+# the leaf by the emblem and the three by the trunk; clouds: the bank under the moon):
 #   ./mask.sh ~/.config/omarchy/backgrounds/elune/0-moonlight.png 1293 666 484 \
 #     "polygon 0,0 840,0 840,140 460,260 300,410 450,500 450,730 670,865 1010,1080 0,1080 circle 1600,95 1600,205 circle 418,285 418,365 circle 224,346 224,436 circle 159,496 159,576 circle 580,636 580,716 circle 1764,245 1764,360 circle 1661,437 1661,535 circle 1738,686 1738,800 circle 1524,804 1524,900 circle 1339,850 1339,950" \
 #     "367 697  335 590 105 140  397.5 520.6 7" \
@@ -39,11 +42,12 @@
 #     "440 72  455 150 105 90  2   520 62  700 55 205 85  1" \
 #     "polygon 0,0 840,0 840,140 460,260 300,410 480,480 490,730 670,865 1010,1080 0,1080 polygon 900,1080 1010,1010 1400,1030 1700,990 1920,900 1920,1080" \
 #     "85 polygon 330,0 840,0 840,140 600,200 330,170 ; 80 ellipse 335,590 115,150 0,360 polygon 200,640 480,640 520,760 200,780" \
-#     "1764 245 80 85  1738 686 80 75  1661 437 60 60  1339 850 48 45  1524 804 52 35"
+#     "1764 245 80 85  1738 686 80 75  1661 437 60 60  1339 850 48 45  1524 804 52 35  580 636 38 90  418 285 36 100  224 346 45 100  159 496 30 100" \
+#     "30 ellipse 1470,225 170,60 0,360"
 # After changing light.frag: /usr/lib/qt6/bin/qsb --qt6 -o light.frag.qsb light.frag
 # After any change here, in Service.qml or to a mask: omarchy restart shell (a running shell keeps what it loaded)
 set -euo pipefail
-src=$1 cx=$2 cy=$3 r=$4 still=${5:-} creature=${6:-} petals=${7:-} sway=${8:-} near=${9:-} nearer=${10:-} afloat=${11:-}
+src=$1 cx=$2 cy=$3 r=$4 still=${5:-} creature=${6:-} petals=${7:-} sway=${8:-} near=${9:-} nearer=${10:-} afloat=${11:-} clouds=${12:-}
 out=~/.local/share/elune-breath/$(basename "$src").mask.png
 mkdir -p "$(dirname "$out")"
 w=$(magick identify -format %w "$src")
@@ -111,6 +115,11 @@ if [ -n "$near" ]; then
     plates+=( \( -size 1920x1080 xc:black "${draw[@]}" -blur 0x30 \
       \( -size 1920x1080 xc:black -fill white -draw "$near" -morphology Dilate Disk:20 -blur 0x10 \) -compose multiply -composite \) \
       -compose lighten -composite )
+  fi
+  if [ -n "$clouds" ]; then
+    draw=()
+    while read -r -d ';' pct shape; do draw+=( -fill "gray($pct%)" -draw "$shape" ); done <<<"$clouds;"
+    plates+=( \( -size 1920x1080 xc:black "${draw[@]}" -blur 0x30 \) -compose lighten -composite )
   fi
   set -- $afloat
   while [ $# -ge 4 ]; do

@@ -26,6 +26,7 @@ Item {
   property real petalStrength: 1 // peak opacity of the falling petals, if the wallpaper has any
   property real swayStrength: 0.018 // radians the bough turns in a gust, if the wallpaper has one: 6 px at a twig's tip
   property real parallax: 5        // mask pixels between the far sky and the nearest ground as the viewer shifts their weight, 0 = off
+  property real dolly: 4           // the same as the viewer leans in and back, at the screen's side edge (none in the middle), 0 = off
   property real blinkEvery: 7      // seconds between chances to blink; it takes about half of them
   property int fps: 20
   // to see where each effect lives: echo "2 6" > ~/.local/state/logos-breath-demo makes everything
@@ -164,6 +165,7 @@ Item {
         property var depth: depthImage
         // not scaled by the demo strength: six times this bends the picture at the trunk's edge
         property real parallax: depthImage.status === Image.Ready ? root.parallax : 0
+        property real dolly: depthImage.status === Image.Ready ? root.dolly : 0
         property real swayStrength: swayImage.status === Image.Ready ? root.swayStrength * root.demo : 0
         property real petalStrength: petalImage.status === Image.Ready ? Math.min(1, root.petalStrength * root.demo) : 0
         visible: artImage.status === Image.Ready

@@ -24,6 +24,7 @@ layout(std140, binding = 0) uniform buf {
     float rippleLarge;   // the share of the ripple a large bright thing takes, the moon first of all
     float haloLag;       // how far behind the lines the faintest halo breathes, as a share of a breath
     float parallax;      // mask pixels the nearest things drift as the viewer shifts their weight, 0 = none
+    float dolly;         // mask pixels between far sky and nearest ground at the screen's side edge as the viewer leans in, 0 = none
 };
 layout(binding = 1) uniform sampler2D mask;  // R emblem + halo, G distance from the trunk's foot, B sky that may flow
 layout(binding = 2) uniform sampler2D art;   // the wallpaper itself
@@ -31,7 +32,7 @@ layout(binding = 3) uniform sampler2D life;  // a creature: R, G where its pixel
 layout(binding = 4) uniform sampler2D petals; // three petals cut from the painting, side by side
 layout(binding = 5) uniform sampler2D sway;  // a bough: R, G where its pixels go per radian of turn
 
-layout(binding = 6) uniform sampler2D depth; // R: flat plates, 0 = far (sky, moon), 0.5 = the emblem, 0.7 = the tree and the owl, up to 1 = the ground at the bottom edge
+layout(binding = 6) uniform sampler2D depth; // R: flat plates, 0 = far (sky, moon), 0.5 = the emblem, 0.7 = the tree, up to 1 = the ground at the bottom edge; mask.sh lists the rest
 
 const float TAU = 6.2831853;
 
@@ -52,11 +53,16 @@ void main() {
     vec2 lean = parallax * vec2(0.6 * sin(turn * 59.0) + 0.4 * sin(turn * 37.0 + 1.3), 0.3 * sin(turn * 47.0 + 0.5));
     // the emblem's plate (0.5) is where the eye rests and stays put: nearer things go one way, the sky the
     // other. A thing sliding against the screen's frame reads as a moving texture, against its backdrop as depth.
-    vec2 uv = qt_TexCoord0 + (texture(depth, qt_TexCoord0).r - 0.5) * lean / vec2(1920.0, 1080.0);
+    // The viewer also leans in and back: things spread from the middle of the screen, the nearer the more,
+    // most at the edges. The picture is drawn larger by as many pixels as the far sky can travel, so the
+    // screen's edge never shows what lies past the painting.
+    vec2 tc = 0.5 + (qt_TexCoord0 - 0.5) * (1.0 - (parallax + dolly) / 1920.0);
+    lean += dolly * sin(turn * 53.0 + 2.1) * (tc - 0.5) * vec2(2.0, 1.125);
+    vec2 uv = tc + (texture(depth, tc).r - 0.5) * lean / vec2(1920.0, 1080.0);
     vec3 m = texture(mask, uv).rgb;
     vec2 px = uv * vec2(1920.0, 1080.0);
     // what is drawn here and not painted (motes, falling petals) floats in front of everything, a true layer
-    vec2 front = qt_TexCoord0 * vec2(1920.0, 1080.0) + lean;
+    vec2 front = tc * vec2(1920.0, 1080.0) + lean;
 
     // mist: the sky drifts along circles around the trunk's foot. Two copies of the picture, half a
     // cycle apart, each fading out before it jumps back, so the drift never ends and never resets.
