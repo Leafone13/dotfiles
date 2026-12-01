@@ -30,7 +30,7 @@ layout(binding = 1) uniform sampler2D mask;  // R emblem + halo, G distance from
 layout(binding = 2) uniform sampler2D art;   // the wallpaper itself
 layout(binding = 3) uniform sampler2D life;  // a creature: R, G where its pixels go on an inhale, B its eye
 layout(binding = 4) uniform sampler2D petals; // three petals cut from the painting, side by side
-layout(binding = 5) uniform sampler2D sway;  // a bough: R, G where its pixels go per radian of turn
+layout(binding = 5) uniform sampler2D sway;  // a bough: R, G where its pixels go per radian of turn, B how late the gust reaches it
 
 layout(binding = 6) uniform sampler2D depth; // R: flat plates, 0 = far (sky, moon), 0.5 = the emblem, 0.7 = the tree, up to 1 = the ground at the bottom edge; mask.sh lists the rest
 
@@ -79,10 +79,12 @@ void main() {
     vec2 at = uv - (l.rg - 127.0 / 255.0) * 400.0 * owl / vec2(1920.0, 1080.0);
     // a bough stirs: a small turn around the point it hangs from, the tips a little behind the base, in
     // gusts that come every 72 s and leave it nearly at rest between them
-    vec2 arm = (texture(sway, uv).rg - 127.0 / 255.0) * 800.0;
-    float lag = length(arm) / 150.0;
-    at -= arm * swayStrength * (0.3 + 0.7 * (0.5 + 0.5 * sin(turn * 50.0)))
-          * (0.6 * sin(turn * 563.0 - lag) + 0.4 * sin(turn * 346.0 - 1.7 * lag + 1.0)) / vec2(1920.0, 1080.0);
+    // The gust crosses the sky: what lies farther from the bough (a leaf afloat) answers later and in its own step.
+    vec3 bend = texture(sway, uv).rgb;
+    vec2 arm = (bend.rg - 127.0 / 255.0) * 800.0;
+    float lag = length(arm) / 150.0, late = TAU * bend.b;
+    at -= arm * swayStrength * (0.3 + 0.7 * (0.5 + 0.5 * sin(turn * 50.0 - late)))
+          * (0.6 * sin(turn * 563.0 - lag - 7.0 * late) + 0.4 * sin(turn * 346.0 - 1.7 * lag + 1.0 - 11.0 * late)) / vec2(1920.0, 1080.0);
     vec3 c = mix(texture(art, at - reach * (p2 - 0.5)).rgb,
                  texture(art, at - reach * (p1 - 0.5)).rgb, 1.0 - abs(2.0 * p1 - 1.0));
     // a blink paints the eye over with the feathers beside it

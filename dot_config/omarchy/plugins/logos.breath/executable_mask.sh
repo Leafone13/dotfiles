@@ -8,7 +8,7 @@
 #   R, G = which way and how far each of its pixels moves on an inhale (grey = stays), B = its eye
 # and, when petals are given, <wallpaper>.petals.png: three of the painted petals cut out, side by side
 # and, when sway is given, <wallpaper>.sway.png: R, G = how far each pixel of a bough swings per radian
-#   (grey = stays), a small turn around the point it hangs from
+#   (grey = stays), a small turn around the point it hangs from; B = how late the gust reaches it
 # and, when near is given, <wallpaper>.depth.png: flat plates, 0 = far, 0.5 = the emblem, 0.7 = near things,
 #   rising to 1 at the bottom edge (the ground comes toward the viewer); nearer and afloat add plates of their own
 # Usage: mask.sh <wallpaper> <centre-x> <centre-y> <radius> [still zones] [creature] [petals] [sway] [near] [nearer] [afloat] [clouds]
@@ -17,9 +17,10 @@
 #   creature, in mask pixels: "feet-x feet-y  body-x body-y body-rx body-ry  eye-x eye-y eye-r";
 #     the body ellipse swells away from the feet and fades out at its rim
 #   petals: three "x,y,size" boxes around painted petals, centre and side in wallpaper pixels
-#   sway, in mask pixels: one or more "pivot-x pivot-y  centre-x centre-y rx ry  gain": what lies in the
+#   sway, in mask pixels: one or more "pivot-x pivot-y  centre-x centre-y rx ry  gain  late": what lies in the
 #     ellipse turns around the pivot (where it hangs from the limb, never on the trunk), fading out at
-#     the rim; gain makes a short cluster swing as far as a long twig. Must sit inside a still zone.
+#     the rim; gain makes a short cluster swing as far as a long twig; late = how much later the gust
+#     reaches it, as a share of a cycle (0 for the bough itself). Must sit inside a still zone.
 #   near: ImageMagick draw commands in mask pixels for what stands in front of the sky. Each plate moves
 #     whole, so its edge must lie outside the painted thing, in smooth sky, 20 px or more from it.
 #   nearer: "depth% draw commands ; depth% draw commands": parts of the near plates that stand closer still
@@ -36,12 +37,13 @@
 # nearer: the bough, the owl on its knoll; afloat: the five leaves in the sky on the right, larger = closer,
 # the leaf by the emblem and two by the trunk; clouds: the bank under the moon. In sway, after the cluster and
 # the twig, each leaf of the bough turns on its own stalk as well (the groups add up), and so does the leaf
-# that hangs from the trunk on a long stalk: a leaf left still beside swaying ones jars):
+# that hangs from the trunk on a long stalk: a leaf left still beside swaying ones jars. The leaves afloat in
+# the sky rock around their own middles, each later than the last as the gust crosses the sky from the bough):
 #   ./mask.sh ~/.config/omarchy/backgrounds/elune/0-moonlight.png 1293 666 484 \
 #     "polygon 0,0 840,0 840,140 460,260 300,410 450,500 450,730 670,865 1010,1080 0,1080 circle 1600,95 1600,205 circle 418,285 418,365 circle 224,346 224,436 circle 159,496 159,576 circle 580,636 580,716 circle 1764,245 1764,360 circle 1661,437 1661,535 circle 1738,686 1738,800 circle 1524,804 1524,900 circle 1339,850 1339,950" \
 #     "367 697  335 590 105 140  397.5 520.6 7" \
 #     "2353,326,230 2214,582,170 1786,1133,150" \
-#     "440 72  455 150 105 90  2   520 62  700 55 205 85  1   465 64  512 90 55 42  2.5   612 52  645 85 48 45  2   670 38  712 45 62 42  1   537 38  585 20 55 30  1   180 325  215 343 62 45  2.5" \
+#     "440 72  455 150 105 90  2 0   520 62  700 55 205 85  1 0   465 64  512 90 55 42  2.5 0   612 52  645 85 48 45  2 0   670 38  712 45 62 42  1 0   537 38  585 20 55 30  1 0   180 325  215 343 62 45  2.5 .1   418 285  418 285 38 38  4 .2   159 496  159 496 32 32  4 .15   580 636  580 636 40 40  4 .3   1339 850  1339 850 55 55  3 .55   1524 804  1524 804 52 52  3 .7   1661 437  1661 437 62 62  3 .65   1738 686  1738 686 85 85  2.5 .85   1764 245  1764 245 88 88  2.5 .8" \
 #     "polygon 0,0 840,0 840,140 460,260 300,410 480,480 490,730 670,865 1010,1080 0,1080 polygon 900,1080 1010,1010 1400,1030 1700,990 1920,900 1920,1080" \
 #     "85 polygon 330,0 840,0 840,140 600,200 330,170 ; 80 ellipse 335,590 115,150 0,360 polygon 200,640 480,640 520,760 200,780" \
 #     "1764 245 80 85  1738 686 80 75  1661 437 60 60  1339 850 48 45  1524 804 52 35  580 636 38 90  418 285 36 100  159 496 30 100" \
@@ -87,9 +89,10 @@ if [ -n "$sway" ]; then
   # 16 bits until the end: the groups are added up, and grey must stay exactly grey where nothing moves
   magick -size 1920x1080 -depth 16 xc:gray50 "$out.sx.png"
   cp "$out.sx.png" "$out.sy.png"
+  late=()
   set -- $sway
-  while [ $# -ge 7 ]; do
-    ax=$1 ay=$2 bx=$3 by=$4 brx=$5 bry=$6 gain=$7; shift 7
+  while [ $# -ge 8 ]; do
+    ax=$1 ay=$2 bx=$3 by=$4 brx=$5 bry=$6 gain=$7; late+=( -fill "gray($(awk "BEGIN { print $8 * 100 }")%)" -draw "ellipse $bx,$by $brx,$bry 0,360" ); shift 8
     x0=$((bx - brx - 4)) y0=$((by - bry - 4)); x0=$((x0 < 0 ? 0 : x0)) y0=$((y0 < 0 ? 0 : y0))
     bw=$((bx + brx + 4 - x0)) bh=$((by + bry + 4 - y0))
     rim="ee=hypot((i+$x0-$bx)/$brx,(j+$y0-$by)/$bry); ww=ee<0.55?1:(ee>1?0:0.5+0.5*cos(pi*(ee-0.55)/0.45));"
@@ -99,7 +102,7 @@ if [ -n "$sway" ]; then
     magick "$out.sy.png" \( -size ${bw}x$bh -depth 16 xc:black -fx "$rim 0.5+(i+$x0-$ax)*$gain/800*ww" \) \
       -geometry +$x0+$y0 -compose Mathematics -define compose:args=0,1,1,-0.5 -composite "$out.sy.png"
   done
-  magick "$out.sx.png" "$out.sy.png" \( -size 1920x1080 xc:black \) -combine -alpha off -depth 8 "${out%.mask.png}.sway.png"
+  magick "$out.sx.png" "$out.sy.png" \( -size 1920x1080 xc:black "${late[@]}" \) -combine -alpha off -depth 8 "${out%.mask.png}.sway.png"
   rm "$out.sx.png" "$out.sy.png"
   echo "${out%.mask.png}.sway.png"
 fi
