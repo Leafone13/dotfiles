@@ -24,7 +24,7 @@ Item {
   property real owlPeriod: period  // the creature, if the wallpaper has one: it breathes with the tree
   property real owlStrength: 0.018 // how far its body swells, as a share of its distance from its feet
   property real petalStrength: 1 // peak opacity of the falling petals, if the wallpaper has any
-  property real swayStrength: 0.018 // radians the bough turns in a gust, if the wallpaper has one: 6 px at a twig's tip
+  property real swayStrength: 0.054 // radians the bough turns in a gust, if the wallpaper has one: 18 px at a twig's tip (the wind is meant to be seen, unlike the rest)
   property real parallax: 5        // mask pixels between the far sky and the nearest ground as the viewer shifts their weight, 0 = off
   property real dolly: 4           // the same as the viewer leans in and back, at the screen's side edge (none in the middle), 0 = off
   property real blinkEvery: 7      // seconds between chances to blink; it takes about half of them

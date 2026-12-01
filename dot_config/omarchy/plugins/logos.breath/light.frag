@@ -78,13 +78,13 @@ void main() {
     vec3 l = texture(life, uv).rgb;
     vec2 at = uv - (l.rg - 127.0 / 255.0) * 400.0 * owl / vec2(1920.0, 1080.0);
     // a bough stirs: a small turn around the point it hangs from, the tips a little behind the base, in
-    // gusts that come every 72 s and leave it nearly at rest between them
+    // gusts that come every 30 s and leave it nearly at rest between them
     // The gust crosses the sky: what lies farther from the bough (a leaf afloat) answers later and in its own step.
     vec3 bend = texture(sway, uv).rgb;
     vec2 arm = (bend.rg - 127.0 / 255.0) * 800.0;
     float lag = length(arm) / 150.0, late = TAU * bend.b;
-    at -= arm * swayStrength * (0.3 + 0.7 * (0.5 + 0.5 * sin(turn * 50.0 - late)))
-          * (0.6 * sin(turn * 563.0 - lag - 7.0 * late) + 0.4 * sin(turn * 346.0 - 1.7 * lag + 1.0 - 11.0 * late)) / vec2(1920.0, 1080.0);
+    at -= arm * swayStrength * (0.3 + 0.7 * (0.5 + 0.5 * sin(turn * 120.0 - late)))
+          * (0.6 * sin(turn * 1351.0 - lag - 7.0 * late) + 0.4 * sin(turn * 830.0 - 1.7 * lag + 1.0 - 11.0 * late)) / vec2(1920.0, 1080.0);
     vec3 c = mix(texture(art, at - reach * (p2 - 0.5)).rgb,
                  texture(art, at - reach * (p1 - 0.5)).rgb, 1.0 - abs(2.0 * p1 - 1.0));
     // a blink paints the eye over with the feathers beside it
