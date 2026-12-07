@@ -31,22 +31,23 @@
 #     the most. Keep the circle clear of stars, the plate's fade inside the thing's still zone.
 #   clouds: "depth% draw commands ; ...": soft plates in the open sky, melting into it over 30 px (a cloud
 #     bank nearer than the moon behind it). Keep them low: the sky around them stretches.
-# Each petal's circle reaches 35 px past it: flowing sky nearer than its own travel shows the petal twice.
-# The whole of 0-moonlight.png (still: tree + owl + hill, moon, each painted petal; the owl; three petals;
+# The falling petals (<wallpaper>.petals.png) of 0-moonlight.png were cut from three painted leaves that have since
+# been painted out of the sky (boxes "2353,326,230 2214,582,170 1786,1133,150"). The command below passes no petals,
+# so that file is left as it is; to make it again, run this with those boxes on a copy of the painting with the leaves.
+# The whole of 0-moonlight.png (still: tree + owl + hill, moon, the leaf on a long stalk; the owl; no petals, see above;
 # the leaf cluster and the twig of the bough on the left; near: tree + owl + hill, the ground along the bottom;
-# nearer: the bough, the owl on its knoll; afloat: the five leaves in the sky on the right, larger = closer,
-# the leaf by the emblem and two by the trunk; clouds: the bank under the moon. In sway, after the cluster and
-# the twig, each leaf of the bough turns on its own stalk as well (the groups add up), and so does the leaf
-# that hangs from the trunk on a long stalk: a leaf left still beside swaying ones jars. The leaves afloat in
-# the sky rock around their own middles, each later than the last as the gust crosses the sky from the bough):
+# nearer: the bough, the owl on its knoll; afloat: nothing, the eight free leaves were painted out and the sky flows
+# where they were; clouds: the bank under the moon. In sway, after the cluster and the twig, each leaf of the bough
+# turns on its own stalk as well (the groups add up), and so does the leaf that hangs from the trunk on a long
+# stalk: a leaf left still beside swaying ones jars):
 #   ./mask.sh ~/.config/omarchy/backgrounds/elune/0-moonlight.png 1293 666 484 \
-#     "polygon 0,0 840,0 840,140 460,260 300,410 450,500 450,730 670,865 1010,1080 0,1080 circle 1600,95 1600,205 circle 418,285 418,365 circle 224,346 224,436 circle 159,496 159,576 circle 580,636 580,716 circle 1764,245 1764,360 circle 1661,437 1661,535 circle 1738,686 1738,800 circle 1524,804 1524,900 circle 1339,850 1339,950" \
+#     "polygon 0,0 840,0 840,140 460,260 300,410 450,500 450,730 670,865 1010,1080 0,1080 circle 1600,95 1600,205 circle 224,346 224,436" \
 #     "367 697  335 590 105 140  397.5 520.6 7" \
-#     "2353,326,230 2214,582,170 1786,1133,150" \
-#     "440 72  455 150 105 90  2 0   520 62  700 55 205 85  1 0   465 64  512 90 55 42  2.5 0   612 52  645 85 48 45  2 0   670 38  712 45 62 42  1 0   537 38  585 20 55 30  1 0   180 325  215 343 62 45  2.5 .1   418 285  418 285 38 38  4 .2   159 496  159 496 32 32  4 .15   580 636  580 636 40 40  4 .3   1339 850  1339 850 55 55  3 .55   1524 804  1524 804 52 52  3 .7   1661 437  1661 437 62 62  3 .65   1738 686  1738 686 85 85  2.5 .85   1764 245  1764 245 88 88  2.5 .8" \
+#     "" \
+#     "440 72  455 150 105 90  2 0   520 62  700 55 205 85  1 0   465 64  512 90 55 42  2.5 0   612 52  645 85 48 45  2 0   670 38  712 45 62 42  1 0   537 38  585 20 55 30  1 0   180 325  215 343 62 45  2.5 .1" \
 #     "polygon 0,0 840,0 840,140 460,260 300,410 480,480 490,730 670,865 1010,1080 0,1080 polygon 900,1080 1010,1010 1400,1030 1700,990 1920,900 1920,1080" \
 #     "85 polygon 330,0 840,0 840,140 600,200 330,170 ; 80 ellipse 335,590 115,150 0,360 polygon 200,640 480,640 520,760 200,780" \
-#     "1764 245 80 85  1738 686 80 75  1661 437 60 60  1339 850 48 45  1524 804 52 35  580 636 38 90  418 285 36 100  159 496 30 100" \
+#     "" \
 #     "30 ellipse 1470,225 170,60 0,360"
 # After changing light.frag: /usr/lib/qt6/bin/qsb --qt6 -o light.frag.qsb light.frag
 # After any change here, in Service.qml or to a mask: omarchy restart shell (a running shell keeps what it loaded)
