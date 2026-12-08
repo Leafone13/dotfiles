@@ -18,9 +18,8 @@
 #     the body ellipse swells away from the feet and fades out at its rim
 #   petals: three "x,y,size" boxes around painted petals, centre and side in wallpaper pixels
 #   sway, in mask pixels: one or more "pivot-x pivot-y  centre-x centre-y rx ry  gain  late": what lies in the
-#     ellipse turns around the pivot (where it hangs from the limb, never on the trunk): whole within 0.7
-#     of the ellipse, fading out over the rest, so every tip of a leaf must lie inside 0.7 (a tip in the
-#     fade stays behind while its leaf turns); gain makes a short cluster swing as far as a long twig; late = how much later the gust
+#     ellipse turns around the pivot (where it hangs from the limb, never on the trunk), fading out at
+#     the rim; gain makes a short cluster swing as far as a long twig; late = how much later the gust
 #     reaches it, as a share of a cycle (0 for the bough itself). Must sit inside a still zone.
 #   near: ImageMagick draw commands in mask pixels for what stands in front of the sky. Each plate moves
 #     whole, so its edge must lie outside the painted thing, in smooth sky, 20 px or more from it.
@@ -40,13 +39,12 @@
 # nearer: the bough, the owl on its knoll; afloat: nothing, the eight free leaves were painted out and the sky flows
 # where they were; clouds: the bank under the moon. In sway, after the cluster and the twig, each leaf of the bough
 # turns on its own stalk as well (the groups add up), and so does the leaf that hangs from the trunk on a long
-# stalk: a leaf left still beside swaying ones jars. The still zone reaches to 930 along the top: the twig's last
-# leaves end at 878 and swing 9 px):
+# stalk: a leaf left still beside swaying ones jars):
 #   ./mask.sh ~/.config/omarchy/backgrounds/elune/0-moonlight.png 1293 666 484 \
-#     "polygon 0,0 930,0 930,50 840,140 460,260 300,410 450,500 450,730 670,865 1010,1080 0,1080 circle 1600,95 1600,205 circle 224,346 224,436" \
+#     "polygon 0,0 840,0 840,140 460,260 300,410 450,500 450,730 670,865 1010,1080 0,1080 circle 1600,95 1600,205 circle 224,346 224,436" \
 #     "367 697  335 590 105 140  397.5 520.6 7" \
 #     "" \
-#     "440 72  440 160 120 100  2 0   520 62  672 55 233 105  1 0   465 64  515 92 75 52  2.5 0   612 52  645 88 50 48  2 0   670 38  715 42 80 55  1 0   537 38  585 20 58 32  1 0   180 325  225 360 72 58  2.5 .1" \
+#     "440 72  455 150 105 90  2 0   520 62  700 55 205 85  1 0   465 64  512 90 55 42  2.5 0   612 52  645 85 48 45  2 0   670 38  712 45 62 42  1 0   537 38  585 20 55 30  1 0   180 325  215 343 62 45  2.5 .1" \
 #     "polygon 0,0 840,0 840,140 460,260 300,410 480,480 490,730 670,865 1010,1080 0,1080 polygon 900,1080 1010,1010 1400,1030 1700,990 1920,900 1920,1080" \
 #     "85 polygon 330,0 840,0 840,140 600,200 330,170 ; 80 ellipse 335,590 115,150 0,360 polygon 200,640 480,640 520,760 200,780" \
 #     "" \
@@ -98,7 +96,7 @@ if [ -n "$sway" ]; then
     ax=$1 ay=$2 bx=$3 by=$4 brx=$5 bry=$6 gain=$7; late+=( -fill "gray($(awk "BEGIN { print $8 * 100 }")%)" -draw "ellipse $bx,$by $brx,$bry 0,360" ); shift 8
     x0=$((bx - brx - 4)) y0=$((by - bry - 4)); x0=$((x0 < 0 ? 0 : x0)) y0=$((y0 < 0 ? 0 : y0))
     bw=$((bx + brx + 4 - x0)) bh=$((by + bry + 4 - y0))
-    rim="ee=hypot((i+$x0-$bx)/$brx,(j+$y0-$by)/$bry); ww=ee<0.7?1:(ee>1?0:0.5+0.5*cos(pi*(ee-0.7)/0.3));"
+    rim="ee=hypot((i+$x0-$bx)/$brx,(j+$y0-$by)/$bry); ww=ee<0.55?1:(ee>1?0:0.5+0.5*cos(pi*(ee-0.55)/0.45));"
     # a turn moves a pixel across its arm: (x, y) from the pivot goes toward (-y, x); 800 px per radian = full scale
     magick "$out.sx.png" \( -size ${bw}x$bh -depth 16 xc:black -fx "$rim 0.5-(j+$y0-$ay)*$gain/800*ww" \) \
       -geometry +$x0+$y0 -compose Mathematics -define compose:args=0,1,1,-0.5 -composite "$out.sx.png"
