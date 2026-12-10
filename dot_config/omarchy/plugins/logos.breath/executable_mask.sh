@@ -11,7 +11,7 @@
 #   (grey = stays), a small turn around the point it hangs from; B = how late the gust reaches it
 # and, when near is given, <wallpaper>.depth.png: flat plates, 0 = far, 0.5 = the emblem, 0.7 = near things,
 #   rising to 1 at the bottom edge (the ground comes toward the viewer); nearer and afloat add plates of their own
-# Usage: mask.sh <wallpaper> <centre-x> <centre-y> <radius> [still zones] [creature] [petals] [sway] [near] [nearer] [afloat] [clouds]
+# Usage: mask.sh <wallpaper> <centre-x> <centre-y> <radius> [still zones] [creature] [petals] [sway] [near] [nearer] [afloat] [clouds] [rigid]
 #   centre and radius: the emblem circle, in wallpaper pixels
 #   still zones: ImageMagick draw commands in mask pixels (1920x1080) for what must not move
 #   creature, in mask pixels: "feet-x feet-y  body-x body-y body-rx body-ry  eye-x eye-y eye-r";
@@ -31,6 +31,11 @@
 #     the most. Keep the circle clear of stars, the plate's fade inside the thing's still zone.
 #   clouds: "depth% draw commands ; ...": soft plates in the open sky, melting into it over 30 px (a cloud
 #     bank nearer than the moon behind it). Keep them low: the sky around them stretches.
+#   rigid: "middle-x middle-y draw commands ; ...", in mask pixels: one leaf of a sway group that must move in
+#     one piece. Inside the shape the sway map takes the value it has at the leaf's middle, so the whole leaf
+#     shifts as its middle did (no turn, no stretch) and the shape's edge melts into the map around it over
+#     about 16 px. Draw the edge in the sky, 16 px past the leaf's outline on the sides it travels toward
+#     (it must outrun the leaf), and tight where another leaf is near: what lies inside moves with the leaf.
 # The falling petals (<wallpaper>.petals.png) of 0-moonlight.png were cut from three painted leaves that have since
 # been painted out of the sky (boxes "2353,326,230 2214,582,170 1786,1133,150"). The command below passes no petals,
 # so that file is left as it is; to make it again, run this with those boxes on a copy of the painting with the leaves.
@@ -39,7 +44,8 @@
 # nearer: the bough, the owl on its knoll; afloat: nothing, the eight free leaves were painted out and the sky flows
 # where they were; clouds: the bank under the moon. In sway, after the cluster and the twig, each leaf of the bough
 # turns on its own stalk as well (the groups add up), and so does the leaf that hangs from the trunk on a long
-# stalk: a leaf left still beside swaying ones jars):
+# stalk: a leaf left still beside swaying ones jars; rigid: the lowest leaf of the cluster, whose tip lay in the
+# cluster's fade and stood still while the leaf moved):
 #   ./mask.sh ~/.config/omarchy/backgrounds/elune/0-moonlight.png 1293 666 484 \
 #     "polygon 0,0 840,0 840,140 460,260 300,410 450,500 450,730 670,865 1010,1080 0,1080 circle 1600,95 1600,205 circle 224,346 224,436" \
 #     "367 697  335 590 105 140  397.5 520.6 7" \
@@ -48,11 +54,12 @@
 #     "polygon 0,0 840,0 840,140 460,260 300,410 480,480 490,730 670,865 1010,1080 0,1080 polygon 900,1080 1010,1010 1400,1030 1700,990 1920,900 1920,1080" \
 #     "85 polygon 330,0 840,0 840,140 600,200 330,170 ; 80 ellipse 335,590 115,150 0,360 polygon 200,640 480,640 520,760 200,780" \
 #     "" \
-#     "30 ellipse 1470,225 170,60 0,360"
+#     "30 ellipse 1470,225 170,60 0,360" \
+#     "390 180 polygon 388,146 402,146 424,152 430,170 428,190 420,208 406,212 390,218 370,226 358,224 354,205 355,186 359,176 368,164 380,155"
 # After changing light.frag: /usr/lib/qt6/bin/qsb --qt6 -o light.frag.qsb light.frag
 # After any change here, in Service.qml or to a mask: omarchy restart shell (a running shell keeps what it loaded)
 set -euo pipefail
-src=$1 cx=$2 cy=$3 r=$4 still=${5:-} creature=${6:-} petals=${7:-} sway=${8:-} near=${9:-} nearer=${10:-} afloat=${11:-} clouds=${12:-}
+src=$1 cx=$2 cy=$3 r=$4 still=${5:-} creature=${6:-} petals=${7:-} sway=${8:-} near=${9:-} nearer=${10:-} afloat=${11:-} clouds=${12:-} rigid=${13:-}
 out=~/.local/share/elune-breath/$(basename "$src").mask.png
 mkdir -p "$(dirname "$out")"
 w=$(magick identify -format %w "$src")
@@ -103,6 +110,13 @@ if [ -n "$sway" ]; then
     magick "$out.sy.png" \( -size ${bw}x$bh -depth 16 xc:black -fx "$rim 0.5+(i+$x0-$ax)*$gain/800*ww" \) \
       -geometry +$x0+$y0 -compose Mathematics -define compose:args=0,1,1,-0.5 -composite "$out.sy.png"
   done
+  if [ -n "$rigid" ]; then
+    while read -r -d ';' rx ry shape; do
+      for f in "$out.sx.png" "$out.sy.png"; do
+        magick "$f" \( +clone -fx "p{$rx,$ry}" \) \( -size 1920x1080 xc:black -fill white -draw "$shape" -blur 0x4 -alpha off \) -compose over -composite "$f"
+      done
+    done <<<"$rigid;"
+  fi
   magick "$out.sx.png" "$out.sy.png" \( -size 1920x1080 xc:black "${late[@]}" \) -combine -alpha off -depth 8 "${out%.mask.png}.sway.png"
   rm "$out.sx.png" "$out.sy.png"
   echo "${out%.mask.png}.sway.png"
