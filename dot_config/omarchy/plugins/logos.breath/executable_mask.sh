@@ -44,8 +44,9 @@
 # nearer: the bough, the owl on its knoll; afloat: nothing, the eight free leaves were painted out and the sky flows
 # where they were; clouds: the bank under the moon. In sway, after the cluster and the twig, each leaf of the bough
 # turns on its own stalk as well (the groups add up), and so does the leaf that hangs from the trunk on a long
-# stalk: a leaf left still beside swaying ones jars; rigid: the lowest leaf of the cluster, whose tip lay in the
-# cluster's fade and stood still while the leaf moved):
+# stalk: a leaf left still beside swaying ones jars; rigid: the lowest leaf of the cluster, the leaf on
+# the long stalk and the large leaf hanging from the middle of the twig: each one's tip lay in its group's fade and
+# stood still, or lagged, while the leaf moved):
 #   ./mask.sh ~/.config/omarchy/backgrounds/elune/0-moonlight.png 1293 666 484 \
 #     "polygon 0,0 840,0 840,140 460,260 300,410 450,500 450,730 670,865 1010,1080 0,1080 circle 1600,95 1600,205 circle 224,346 224,436" \
 #     "367 697  335 590 105 140  397.5 520.6 7" \
@@ -55,7 +56,7 @@
 #     "85 polygon 330,0 840,0 840,140 600,200 330,170 ; 80 ellipse 335,590 115,150 0,360 polygon 200,640 480,640 520,760 200,780" \
 #     "" \
 #     "30 ellipse 1470,225 170,60 0,360" \
-#     "390 180 polygon 388,146 402,146 424,152 430,170 428,190 420,208 406,212 390,218 370,226 358,224 354,205 355,186 359,176 368,164 380,155"
+#     "390 180 polygon 388,146 402,146 424,152 430,170 428,190 420,208 406,212 390,218 370,226 358,224 354,205 355,186 359,176 368,164 380,155 ; 222 355 polygon 196,330 210,320 228,321 246,332 260,348 266,366 270,384 268,398 256,400 236,394 218,390 200,382 188,368 184,352 188,340 ; 650 95 polygon 630,72 645,68 660,70 676,80 684,94 684,110 684,128 676,136 656,132 644,134 626,126 612,112 612,98 624,88"
 # After changing light.frag: /usr/lib/qt6/bin/qsb --qt6 -o light.frag.qsb light.frag
 # After any change here, in Service.qml or to a mask: omarchy restart shell (a running shell keeps what it loaded)
 set -euo pipefail
