@@ -1,8 +1,9 @@
 #!/bin/bash
 # Elune: Omarchy's floating windows (update, install, setup) show the active theme's logo.txt instead of the OMARCHY word.
 # Omarchy has no setting for that logo: its launcher runs `omarchy-show-logo` by name, so a copy in /usr/local/bin
-# (ahead of /usr/bin in PATH, never touched by pacman) shadows it. After every update this puts the copy back if it
-# is missing or changed, and checks that it still wins. First install, or after a restore: sudo -v && bash <this file>
+# (never touched by pacman; put first in PATH by ~/.config/hypr/autostart.lua) shadows it. After every update this puts
+# the copy back if it is missing or changed, and checks that it still wins. First install, or after a restore, in a
+# terminal: sudo -v && bash <this file>
 
 target=/usr/local/bin/omarchy-show-logo
 want=$(cat <<'EOF'
@@ -26,15 +27,16 @@ if [[ $(cat "$target" 2>/dev/null) != "$want" ]]; then
   rm -f "$tmp"
 fi
 
-# Something in the session puts the stale /usr/share/omarchy/bin (only symlinks into /usr/bin) ahead of /usr/local/bin.
-path=$(systemctl --user show-environment | sed -n 's/^PATH=//p')
-clean=$(tr : '\n' <<<"$path" | grep -vx /usr/share/omarchy/bin | paste -sd:)
-[[ -z $clean || $clean == "$path" ]] || systemctl --user set-environment PATH="$clean"
-
 grep -q 'omarchy-show-logo;' /usr/bin/omarchy-launch-floating-terminal-with-presentation ||
   problems+=("Omarchy's launcher no longer runs omarchy-show-logo by name")
-found=$(systemd-run --user --pipe --quiet bash -c 'command -v omarchy-show-logo' 2>/dev/null)
-[[ $found == "$target" ]] || problems+=("omarchy-show-logo resolves to ${found:-nothing}, not $target")
+
+# Menu actions run as `bash -lc` in omarchy-shell's environment: resolve the name exactly there.
+if shell=$(pgrep -u "$USER" -x quickshell | head -1); then
+  shell_path=$(tr '\0' '\n' <"/proc/$shell/environ" | sed -n 's/^PATH=//p')
+  found=$(env PATH="$shell_path" bash -lc 'command -v omarchy-show-logo')
+  [[ $found == "$target" ]] ||
+    problems+=("the menu runs ${found:-nothing}, not $target (omarchy restart shell, or log in again)")
+fi
 
 if ((${#problems[@]})); then
   printf 'Elune logo: %s\n' "${problems[@]}"
