@@ -1,0 +1,43 @@
+#!/bin/bash
+# Elune: Omarchy's floating windows (update, install, setup) show the active theme's logo.txt instead of the OMARCHY word.
+# Omarchy has no setting for that logo: its launcher runs `omarchy-show-logo` by name, so a copy in /usr/local/bin
+# (ahead of /usr/bin in PATH, never touched by pacman) shadows it. After every update this puts the copy back if it
+# is missing or changed, and checks that it still wins. First install, or after a restore: sudo -v && bash <this file>
+
+target=/usr/local/bin/omarchy-show-logo
+want=$(cat <<'EOF'
+#!/bin/bash
+# Elune shadow of Omarchy's omarchy-show-logo, put here by ~/.config/omarchy/hooks/post-update.d/elune-logo.hook.
+# The active theme's logo.txt if it ships one, else Omarchy's own word logo.
+logo=$HOME/.local/state/omarchy/current/theme/logo.txt
+[[ -r $logo ]] || exec /usr/bin/omarchy-show-logo
+clear
+printf '\033[34m'
+cat "$logo"
+printf '\033[0m\n'
+EOF
+)
+problems=()
+
+if [[ $(cat "$target" 2>/dev/null) != "$want" ]]; then
+  tmp=$(mktemp)
+  printf '%s\n' "$want" >"$tmp"
+  sudo -n install -m 755 "$tmp" "$target" || problems+=("could not write $target: run  sudo -v && bash $0")
+  rm -f "$tmp"
+fi
+
+# Something in the session puts the stale /usr/share/omarchy/bin (only symlinks into /usr/bin) ahead of /usr/local/bin.
+path=$(systemctl --user show-environment | sed -n 's/^PATH=//p')
+clean=$(tr : '\n' <<<"$path" | grep -vx /usr/share/omarchy/bin | paste -sd:)
+[[ -z $clean || $clean == "$path" ]] || systemctl --user set-environment PATH="$clean"
+
+grep -q 'omarchy-show-logo;' /usr/bin/omarchy-launch-floating-terminal-with-presentation ||
+  problems+=("Omarchy's launcher no longer runs omarchy-show-logo by name")
+found=$(systemd-run --user --pipe --quiet bash -c 'command -v omarchy-show-logo' 2>/dev/null)
+[[ $found == "$target" ]] || problems+=("omarchy-show-logo resolves to ${found:-nothing}, not $target")
+
+if ((${#problems[@]})); then
+  printf 'Elune logo: %s\n' "${problems[@]}"
+  notify-send -u critical "Elune logo is not shown" "$(printf '%s\n' "${problems[@]}")"
+fi
+exit 0
