@@ -1,0 +1,13 @@
+#!/bin/bash
+# The screensaver's picture (branding/screensaver.txt) fills a 1280x720 (logical) screen at Omarchy's font size 18.
+# On a bigger monitor it sat small in the middle, so there the font grows with the screen. Omarchy has no setting
+# for it, and starts `foot` by name: this directory is first in PATH (~/.config/hypr/autostart.lua).
+# Every other foot starts untouched.
+if [[ " $* " == *" --app-id=org.omarchy.screensaver "* ]]; then
+  # the launcher focuses each monitor before it starts that monitor's window
+  size=$(hyprctl monitors -j | jq -r '.[] | select(.focused)
+    | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end) as [$w, $h]
+    | [18 * $w / .scale / 1280, 18 * $h / .scale / 720] | min | floor')
+  ((size > 0)) && set -- --override="font=JetBrainsMono Nerd Font:size=$size" "$@"
+fi
+exec /usr/bin/foot "$@"
