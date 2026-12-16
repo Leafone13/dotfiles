@@ -921,6 +921,7 @@ Item {
   }
   onOpenedChanged: stateFile.setText(root.opened ? "1\n" : "0\n")
   Component.onCompleted: {
+    root.followFocus()
     stateFile.setText("0\n")
     gestureFile.setText("end 0\n")
     blurJob.running = true
@@ -946,11 +947,42 @@ Item {
     }
   }
 
+  // The hidden surface moves to the focused monitor ahead of time, so opening
+  // is as quick there; it never moves while something is drawn.
+  property var targetScreen: null
+  readonly property bool drawn: root.shown || root.bgHold > 0
+  function followFocus() {
+    var gone = Quickshell.screens.indexOf(root.targetScreen) < 0
+    if (root.drawn && !gone) return
+    // The compositor closed the surface with its monitor: unmap first, or the
+    // window never comes back on another one.
+    if (gone && root.targetScreen) {
+      root.targetScreen = null
+      if (root.opened) root.dismiss()
+      Qt.callLater(root.followFocus)
+      return
+    }
+    var name = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+    var found = Quickshell.screens.find(function(s) { return s.name === name })
+    if (found) root.targetScreen = found
+    else if (gone) root.targetScreen = Quickshell.screens[0] || null
+  }
+  onDrawnChanged: Qt.callLater(root.followFocus)
+  Connections {
+    target: Hyprland
+    function onFocusedMonitorChanged() { Qt.callLater(root.followFocus) }
+  }
+  Connections {
+    target: Quickshell
+    function onScreensChanged() { Qt.callLater(root.followFocus) }
+  }
+
   // Kept mapped at all times so the first gesture frame does not wait for the
   // surface to appear; while hidden it draws nothing and takes no input.
   PanelWindow {
     id: panel
-    visible: true
+    visible: !!root.targetScreen
+    screen: root.targetScreen
     mask: root.shown ? null : emptyMask
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"

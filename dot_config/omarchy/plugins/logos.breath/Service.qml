@@ -34,6 +34,8 @@ Item {
   // already hold six times the first calm set (the demo "6 1", kept)
   readonly property var demoWords: demoFile.text().trim().split(/\s+/)
   readonly property real demo: parseFloat(demoWords[0]) || 1
+  // speed 0 pauses it where it stands: echo "1 0"; echo "1 1" lets it go on
+  readonly property bool stopped: parseFloat(demoWords[1]) === 0
   readonly property real demoSpeed: parseFloat(demoWords[1]) || 1
   // a third word makes what moves the painting travel farther (depth, lean, the bough's sway), light untouched:
   // echo "1 3 3" = three times faster and farther. No more than 3: past that the picture bends at the trunk's edge
@@ -59,7 +61,7 @@ Item {
       var drawn = 0  // screens whose picture is loaded and on show
       for (var panel of screens.instances) if (panel.drawing) drawn += 1
       return JSON.stringify({ wallpaper: root.wallpaper, masked: root.masked, drawn: drawn, ticks: root.ticks,
-                              paused: root.fullscreen ? "fullscreen" : root.unseen ? "unseen" : "" })
+                              paused: root.fullscreen ? "fullscreen" : root.unseen ? "unseen" : root.stopped ? "by hand" : "" })
     }
   }
 
@@ -101,7 +103,7 @@ Item {
 
   Timer {
     interval: 1000 / root.fps; repeat: true
-    running: root.masked && !root.fullscreen && !root.unseen
+    running: root.masked && !root.fullscreen && !root.unseen && !root.stopped
     // from the clock, so a late tick never shifts the rhythm
     onTriggered: {
       var now = Date.now() / 1000 * root.demoSpeed
