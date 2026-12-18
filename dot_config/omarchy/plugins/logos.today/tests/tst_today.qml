@@ -33,6 +33,7 @@ TestCase {
     model.reminders.timers.forEach(take)
     model.ado.items.forEach(take)
     model.plane.items.forEach(take)
+    model.plane.ops.forEach(take)
     model.plane.hiddenItems.forEach(take)
     take(model.calendar.next)
     out.push(model.ado.error)
@@ -104,13 +105,25 @@ TestCase {
     item.destroy()
   }
 
-  // Hidden tickets never reach the file's items: the badge follows the list, not total or hidden.
-  function test_badge_counts_listed_tickets() {
+  // The badge follows the dates, not the length of any list.
+  function test_badge_counts_tickets_due_soon() {
     var data = JSON.parse(readFixture())
     data.plane.items = data.plane.items.slice(0, 2)
-    data.plane.hidden = 40
-    data.plane.total = 2
-    compare(Model.attention(Model.parse(JSON.stringify(data))), Model.attention(model) - 3)
+    data.reminders.items = []
+    compare(Model.attention(Model.parse(JSON.stringify(data))), Model.attention(model))
+    data.plane.soon = ["OPS-2"]
+    data = Model.parse(JSON.stringify(data))
+    compare(Model.attention(data), 2)
+    verify(!Model.late(data) && !data.plane.ops[0].late)  // OPS-1 is due today, but the collector did not name it: not red
+  }
+
+  function test_ops() {
+    compare(model.plane.ops.map(function(t) { return [t.id, t.due, t.mine, t.soon, t.late, t.url !== ""] }), [
+      ["OPS-1", "2026-01-05", true, true, true, true],  // due today is late already
+      ["OPS-2", "2026-01-06", false, true, false, false],
+      ["OPS-3", "", true, true, false, false],
+      ["OPS-5", "", true, false, false, false]])  // OPS-4: nobody has it and its date is far off
+    verify(Model.late(model) && !Model.late(null))
   }
 
   function test_kit_strings() {  // the panel builds these keys as "kit." + "recovery" / "personal"
@@ -146,7 +159,7 @@ TestCase {
   }
 
   function test_counts() {
-    compare(Model.attention(model), 3 + 5 + 5 + 1 + 1)  // + the fixture's one failed section
+    compare(Model.attention(model), 4 + 1)  // tickets due soon + the fixture's one failed section
     compare(Model.attention(null), 0)
     verify(model.ado.items[3].approval)
     verify(!Model.stale(model, model.generated + 60))
@@ -164,7 +177,7 @@ TestCase {
     compare(big.reminders.later, 0)
     compare(big.generated, 0)
     compare(big.ado.items, [])
-    compare(big.plane, { error: "", skipped: false, items: [], more: 0, hidden: 0, hiddenItems: [] })  // a cache file from before the tickets section
+    compare(big.plane, { error: "", skipped: false, items: [], ops: [], more: 0, hidden: 0, hiddenItems: [] })  // a cache file from before the tickets section
     compare(big.calendar.next, null)
     compare(big.kit.stale, false)
     compare(big.kit.staleKits, [])

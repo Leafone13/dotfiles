@@ -40,6 +40,10 @@ Panel {
     return start.toLocaleString(Qt.locale(Commons.I18n.formatLocale), "ddd d MMM HH:mm") + " - " + next.end.slice(11, 16)
   }
 
+  function ticketDay(day) {
+    return Model.localDate(day + "T00:00").toLocaleString(Qt.locale(Commons.I18n.formatLocale), "ddd d MMM")
+  }
+
   // " · Mon 16 Nov" after a kit's age, nothing when the collector found no kit.
   function kitMade(day) {
     var made = Model.localDate(day + "T00:00")
@@ -99,6 +103,7 @@ Panel {
     labelText: vertical ? "" : (root.stale ? "!" : (root.attention > 0 ? String(root.attention) : ""))
     slotSize: Style.bar.iconSlot * (labelText !== "" ? 2 : 1)
     tooltipText: ""
+    active: !root.stale && Model.late(root.model)
     onPressed: function(b) { root.toggle() }
   }
 
@@ -159,7 +164,38 @@ Panel {
             ask: "all"
           }
 
+          // ---------- 0. The Ops board: above everything else ----------
+          Header { text: strings.t("ops") }
+          Problem { text: root.model ? root.model.plane.error : "" }
+
+          Label {
+            visible: !!root.model && root.model.plane.skipped
+            dim: true
+            font.pixelSize: Style.font.caption
+            text: strings.t("plane.skipped")
+          }
+
+          Repeater {
+            model: root.model ? root.model.plane.ops : []
+            Entry {
+              required property var modelData
+              title: modelData.title
+              titleColor: modelData.late ? root.bar.urgent : root.bar.foreground
+              titleLines: 2  // the hotel's name comes late in these titles
+              side: modelData.due !== "" ? root.ticketDay(modelData.due) : ""
+              detail: modelData.id + " · " + modelData.state + (modelData.mine ? "" : " · " + strings.t("ops.nobody"))
+              url: modelData.url
+            }
+          }
+
+          Label {
+            visible: !!root.model && root.model.plane.error === "" && root.model.plane.ops.length === 0
+            dim: true
+            text: strings.t("ops.none")
+          }
+
           // ---------- 1. Reminders ----------
+          PanelSeparator { foreground: root.bar.foreground }
           Header { text: strings.t("reminders") }
           Problem { text: root.model ? root.model.reminders.error : "" }
 
@@ -260,8 +296,9 @@ Panel {
             Entry {
               required property var modelData
               title: modelData.title
+              titleColor: modelData.late ? root.bar.urgent : root.bar.foreground
               side: modelData.id
-              detail: modelData.state + (modelData.priority !== "" && modelData.priority !== "none" ? " · " + modelData.priority : "")
+              detail: (modelData.due !== "" ? strings.t("plane.due").arg(root.ticketDay(modelData.due)) + " · " : "") + modelData.state + (modelData.priority !== "" && modelData.priority !== "none" ? " · " + modelData.priority : "")
               url: modelData.url
             }
           }
@@ -395,6 +432,7 @@ Panel {
     property bool button: false
     readonly property real pad: button ? Style.space(8) : 0
     property color titleColor: root.bar.foreground
+    property int titleLines: 1
 
     width: parent ? parent.width : 0
     implicitHeight: lines.implicitHeight
@@ -421,6 +459,8 @@ Panel {
           width: parent.width - (sideText.text !== "" ? sideText.width + 2 * entry.pad + Style.space(10) : 0)
           text: entry.title
           color: entry.titleColor
+          wrapMode: Text.Wrap
+          maximumLineCount: entry.titleLines
         }
 
         Rectangle {

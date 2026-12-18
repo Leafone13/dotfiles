@@ -29,6 +29,15 @@
     "at": 1794567600,
     "error": "",
     "total": 9,
+    "today": "2026-01-05",
+    "soon": ["EX-1", "OPS-1", "OPS-2", "OPS-3"],
+    "ops": [
+      {"id": "OPS-1", "title": "Logo <img src=https://example.invalid/x>", "state": "Todo", "priority": "none", "due": "2026-01-05", "mine": true, "url": "http://tracker.example.invalid:8090/example-space/browse/OPS-1/"},
+      {"id": "OPS-2", "title": "Nobody has it", "state": "Backlog", "priority": "none", "due": "2026-01-06", "mine": false, "url": "javascript:alert(1)"},
+      {"id": "OPS-3", "title": "Bad date", "state": "Todo", "priority": "none", "due": "<b>", "mine": true, "url": ""},
+      {"id": "OPS-4", "title": "Nobody has it, far off", "state": "Backlog", "priority": "none", "due": "2026-03-01", "mine": false, "url": ""},
+      {"id": "OPS-5", "title": "Mine, no date", "state": "Todo", "priority": "none", "due": "", "mine": true, "url": ""}
+    ],
     "hidden": 3,
     "hidden_items": [
       {"id": "EX-7", "title": "Started while hidden", "state": "In Progress", "priority": "low", "url": "http://tracker.example.invalid:8090/example-space/browse/EX-7/", "started": true},

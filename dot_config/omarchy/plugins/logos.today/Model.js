@@ -5,6 +5,7 @@
 
 var MAX_ITEMS = 20
 var MAX_HIDDEN = 50
+var MAX_OPS = 50
 var MAX_TEXT = 200
 var STALE_SECONDS = 20 * 60
 
@@ -44,9 +45,13 @@ function parse(text) {
   }
   // A list kept from an earlier run (the source was skipped or failed) is shown, but its links are not opened.
   var current = plane.skipped !== true && str(plane.error) === ""
+  // The collector names the tickets whose date is near or past and that wait for me; late = already on the day itself.
+  var soon = Array.isArray(plane.soon) ? plane.soon : [], today = day(plane.today)
   function ticket(item) {
+    var due = day(item.due), near = soon.indexOf(item.id) >= 0
     return { id: str(item.id), title: str(item.title), state: str(item.state), priority: str(item.priority),
-             url: current && isTicketUrl(item.url) ? item.url : "", started: item.started === true }
+             url: current && isTicketUrl(item.url) ? item.url : "", started: item.started === true,
+             due: due, mine: item.mine === true, soon: near, late: near && due !== "" && due <= today }
   }
   var tickets = list(plane.items, ticket)
   return {
@@ -67,6 +72,8 @@ function parse(text) {
       })
     },
     plane: { error: str(plane.error), skipped: plane.skipped === true, items: tickets,
+             // mine always, the ones nobody has only when their date is near
+             ops: list(plane.ops, ticket, MAX_OPS).filter(function(t) { return t.mine || t.soon }),
              more: Math.max(0, num(plane.total) - tickets.length), hidden: Math.max(0, num(plane.hidden)),
              hiddenItems: list(plane.hidden_items, ticket, MAX_HIDDEN) },
     calendar: {
@@ -99,14 +106,21 @@ function kitRunText(run, t) {
   return t(run.ok ? "kit.run" : "kit.run.failed").arg(run.copied).arg(run.of)
 }
 
-// What the badge counts: due reminders, reviews and approvals waiting, open tickets (the collector has
-// already left out the hidden ones), a stale backup, and one per section that failed, so a broken
-// source never reads as all clear. A skipped section is not a failure.
+function soonTickets(model) {
+  return model ? model.plane.ops.concat(model.plane.items).filter(function(t) { return t.soon }) : []
+}
+
+// What the badge counts: tickets whose date is near or past, and one per section that failed, so a broken
+// source never reads as all clear. Everything else waits in the panel: counted too, it kept the badge at
+// about 40 and a new date changed nothing. A skipped section is not a failure.
 function attention(model) {
   if (!model) return 0
   var failed = [model.reminders, model.ado, model.plane, model.calendar, model.kit].filter(function (s) { return s.error }).length
-  return model.reminders.items.length + model.ado.items.length + model.plane.items.length + (model.kit.stale ? 1 : 0) + failed
+  return soonTickets(model).length + failed
 }
+
+// The badge turns red when one of them is due today or overdue.
+function late(model) { return soonTickets(model).some(function(t) { return t.late }) }
 
 function stale(model, nowSeconds) { return !model || nowSeconds - model.generated > STALE_SECONDS }
 
