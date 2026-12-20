@@ -104,3 +104,5 @@ end
 o.rebind("SUPER + A", "Select all", function() send_once("CTRL", "code:38") end)
 o.rebind("SUPER + C", "Universal copy", clipboard("code:54"))
 o.rebind("SUPER + V", "Universal paste", clipboard("code:55"))
+
+hl.unbind("CTRL + ALT + DELETE") -- was: Close all windows; AnyDesk needs Ctrl+Alt+Del (2026-12-20)
