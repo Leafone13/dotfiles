@@ -5,7 +5,8 @@
 
 var MAX_ITEMS = 20
 var MAX_HIDDEN = 50
-var MAX_OPS = 50
+var MAX_REMINDERS = 60  // oldest first, so a short list would drop today's
+var MAX_OPS = 200
 var MAX_TEXT = 200
 var STALE_SECONDS = 20 * 60
 
@@ -30,6 +31,9 @@ function isTicketUrl(url) {
     && /^https?:\/\/[a-z0-9.-]+(:\d{1,5})?\/[a-z0-9-]+\/browse\/[A-Z][A-Z0-9]*-\d+\/$/.test(url)
 }
 
+// A ticket's id, passed as an argument to the collector.
+function isTicketId(id) { return typeof id === "string" && /^[A-Z][A-Z0-9]{0,9}-\d{1,9}$/.test(id) }
+
 // A reminder's file stem, passed as an argument to the ask command.
 function isStem(stem) { return typeof stem === "string" && /^[a-z0-9-]{1,100}$/.test(stem) }
 
@@ -46,22 +50,27 @@ function parse(text) {
   // A list kept from an earlier run (the source was skipped or failed) is shown, but its links are not opened.
   var current = plane.skipped !== true && str(plane.error) === ""
   // The collector names the tickets whose date is near or past and that wait for me; late = already on the day itself.
+  // fresh = created by others and not marked as seen yet.
   var soon = Array.isArray(plane.soon) ? plane.soon : [], today = day(plane.today)
-  function ticket(item) {
+  var fresh = Array.isArray(plane.new) ? plane.new : []
+  function ticket(item, ops) {
     var due = day(item.due), near = soon.indexOf(item.id) >= 0
     return { id: str(item.id), title: str(item.title), state: str(item.state), priority: str(item.priority),
              url: current && isTicketUrl(item.url) ? item.url : "", started: item.started === true,
-             due: due, mine: item.mine === true, soon: near, late: near && due !== "" && due <= today }
+             due: due, mine: item.mine === true, soon: near, late: near && due !== "" && due <= today,
+             unassigned: ops && item.mine !== true, close: near && due !== "" && due <= dayAfter(today),
+             fresh: isTicketId(item.id) && fresh.indexOf(item.id) >= 0 }
   }
-  var tickets = list(plane.items, ticket)
+  var tickets = list(plane.items, ticket), ops = list(plane.ops, function(item) { return ticket(item, true) }, MAX_OPS)
   return {
     generated: num(data.generated),
     reminders: {
       error: str(reminders.error),
-      items: list(reminders.items, dated),
+      items: list(reminders.items, dated, MAX_REMINDERS),
       timers: list(reminders.timers, dated),
       later: num(reminders.later),
-      undated: num(reminders.undated)
+      undated: num(reminders.undated),
+      total: Math.max(num(reminders.total), list(reminders.items, dated, MAX_REMINDERS).length)
     },
     ado: {
       enabled: ado.enabled !== false,
@@ -71,9 +80,9 @@ function parse(text) {
                  url: isAdoUrl(item.url) ? item.url : "" }
       })
     },
-    plane: { error: str(plane.error), skipped: plane.skipped === true, items: tickets,
-             // mine always, the ones nobody has only when their date is near
-             ops: list(plane.ops, ticket, MAX_OPS).filter(function(t) { return t.mine || t.soon }),
+    plane: { error: str(plane.error), skipped: plane.skipped === true, today: today, items: tickets,
+             // new ones and mine always, the ones nobody has only when their date is near
+             ops: ops.filter(function(t) { return t.fresh || t.mine || t.soon }),
              more: Math.max(0, num(plane.total) - tickets.length), hidden: Math.max(0, num(plane.hidden)),
              hiddenItems: list(plane.hidden_items, ticket, MAX_HIDDEN) },
     calendar: {
@@ -106,21 +115,60 @@ function kitRunText(run, t) {
   return t(run.ok ? "kit.run" : "kit.run.failed").arg(run.copied).arg(run.of)
 }
 
+// The panel's groups, by what to do now: overdue to tomorrow, new and not seen, the rest with a near date, my part
+// done and others are to answer (mine in progress on the Ops board), everything else.
+function groups(model) {
+  var out = { now: [], fresh: [], soon: [], waiting: [], rest: [] }
+  function put(tickets, ops) {
+    tickets.forEach(function(t) {  // by date already, the collector sorts them
+      out[t.close ? "now" : t.fresh ? "fresh" : t.soon ? "soon" : ops && t.mine && t.started ? "waiting" : "rest"].push(t)
+    })
+  }
+  if (model) { put(model.plane.ops, true); put(model.plane.items, false) }
+  return out
+}
+
+// A ticket's title without its own due date, which stands beside it: "Logo ready before 5 January for Example" keeps
+// room for the name at the end. Any other date stays.
+var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+function shortTitle(title, due) {
+  if (!day(due)) return title
+  var month = MONTHS[Number(due.slice(5, 7)) - 1]
+  if (!month) return title
+  var date = new RegExp("\\s*\\b(?:(?:before|by|on|for|from)\\s+)?0?" + Number(due.slice(8)) + "\\s+" + month.slice(0, 3)
+    + "(?:" + month.slice(3) + ")?\\b(?:\\s+" + due.slice(0, 4) + "\\b)?", "gi")
+  return title.replace(date, "").replace(/^[\s-]+|[\s-]+$/g, "") || title
+}
+
 function soonTickets(model) {
   return model ? model.plane.ops.concat(model.plane.items).filter(function(t) { return t.soon }) : []
 }
 
-// What the badge counts: tickets whose date is near or past, and one per section that failed, so a broken
-// source never reads as all clear. Everything else waits in the panel: counted too, it kept the badge at
-// about 40 and a new date changed nothing. A skipped section is not a failure.
-function attention(model) {
-  if (!model) return 0
-  var failed = [model.reminders, model.ado, model.plane, model.calendar, model.kit].filter(function (s) { return s.error }).length
-  return soonTickets(model).length + failed
+// What he had in front of him when the panel was last open: {day, ids}, written by the panel itself.
+function parseLooked(text) {
+  var data
+  try { data = obj(JSON.parse(text)) } catch (e) { data = {} }
+  return { day: day(data.day), ids: Array.isArray(data.ids) ? data.ids.filter(isTicketId).slice(0, MAX_OPS) : [] }
+}
+function lookNow(model) {
+  var ids = model ? soonTickets(model).filter(function(t) { return t.late }).concat(model.plane.ops.filter(function(t) { return t.fresh }))
+    .map(function(t) { return t.id }) : []
+  return { day: model ? model.plane.today : "", ids: ids }
 }
 
-// The badge turns red when one of them is due today or overdue.
-function late(model) { return soonTickets(model).some(function(t) { return t.late }) }
+// The bar's mark. icon: "ok", "late" (due today or past) or "unknown" (no fresh data, a section failed). loud: something is
+// late that he has not looked at today, so it turns red again each morning until it is dealt with. lamps: new tickets, lit: those
+// that came after the last look. A number of near dates is left out on purpose: always there, it taught the eye to skip the spot.
+function mark(model, looked, isStale) {
+  if (isStale || !model) return { icon: "unknown", loud: false, lamps: 0, lit: 0, late: 0, soon: 0, failed: false }
+  function unseen(t) { return looked.ids.indexOf(t.id) < 0 }
+  var near = soonTickets(model), late = near.filter(function(t) { return t.late })
+  var fresh = model.plane.ops.filter(function(t) { return t.fresh })
+  var loud = late.length > 0 && (looked.day !== model.plane.today || late.some(unseen))
+  var failed = [model.reminders, model.ado, model.plane, model.calendar, model.kit].some(function(s) { return s.error !== "" })
+  return { icon: loud ? "late" : failed ? "unknown" : late.length > 0 ? "late" : "ok", loud: loud, failed: failed,
+           lamps: fresh.length, lit: fresh.filter(unseen).length, late: late.length, soon: near.length - late.length }
+}
 
 function stale(model, nowSeconds) { return !model || nowSeconds - model.generated > STALE_SECONDS }
 
@@ -130,6 +178,13 @@ function offText(range, format) {
   if (range.from === range.to) return format(a, "ddd d MMM")
   return format(a, a.getMonth() === b.getMonth() ? "ddd d" : "ddd d MMM") + " – " + format(b, "ddd d MMM")
 }
+
+// "2026-01-31" -> "2026-02-01", "" for anything that is not a day.
+function dayAfter(value) {
+  var d = localDate(day(value) + "T00:00")
+  return d ? isoDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) : ""
+}
+function isoDay(d) { return d.getFullYear() + "-" + String(d.getMonth() + 101).slice(1) + "-" + String(d.getDate() + 100).slice(1) }
 
 // "2026-11-13T14:00" as local time, built by parts: Date's own parsing of a
 // zoneless string differs between engines. null when it isn't one.
