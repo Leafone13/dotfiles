@@ -1,0 +1,10 @@
+[Unit]
+Description=Remember the Claude Code tabs every minute, so ct can reopen them after tmux or the laptop goes down
+
+[Timer]
+OnStartupSec=1min
+OnCalendar=minutely
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

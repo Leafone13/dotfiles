@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""ct: Claude Code conversations by tmux tab.
+
+  ct        reopen the conversation this tab had, on the active account
+  ct all    every tab: move idle Claudes to the active account, reopen closed ones
+  ct list   which tabs have a conversation and what state it is in
+  ct save   remember which tab holds what (ct-save.timer, every minute)
+"""
+import json, os, shlex, signal, subprocess, sys, time
+from pathlib import Path
+
+HOME = Path.home()
+MAIN = HOME / ".claude"
+ACCOUNTS = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "omarchy/agents/accounts/claude"
+MAP = MAIN / "tmux-tabs.json"
+SHELLS = {"bash", "zsh", "fish"}
+# A session leaves these in its children; either would beat the active account.
+PINS = ("OMARCHY_AGENT_CLAUDE_HOME", "CLAUDE_CONFIG_DIR")
+FIELDS = ["pane_id", "pane_pid", "pane_current_command", "pane_in_mode", "window_index", "pane_index", "session_name", "window_name"]
+
+
+def tmux(*args):
+    return subprocess.run(["tmux", "-u", *args], capture_output=True, text=True)
+
+
+def clean_env():
+    return {k: v for k, v in os.environ.items() if k not in PINS}
+
+
+def add_keys(panes):
+    """Key = session, tab name and its number among same-named tabs: survives renumbering and a tmux restore."""
+    seen = {}
+    for p in sorted(panes, key=lambda p: (p["session_name"], int(p["window_index"]), int(p["pane_index"]))):
+        windows = seen.setdefault((p["session_name"], p["window_name"]), [])
+        if p["window_index"] not in windows:
+            windows.append(p["window_index"])
+        p["key"] = f"{p['session_name']}: {p['window_name']} #{len(windows)}.{p['pane_index']}"
+    return panes
+
+
+def get_panes():
+    out = tmux("list-panes", "-a", "-F", "\t".join(f"#{{{f}}}" for f in FIELDS))
+    return add_keys([dict(zip(FIELDS, line.split("\t"))) for line in out.stdout.splitlines()])
+
+
+def ancestors(pid):
+    while pid > 1:
+        yield str(pid)
+        try:
+            pid = int(Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[1])
+        except OSError:
+            return
+
+
+# shortcut: sessions/<pid>.json is Claude Code's internal format (2.1.353); if it changes, ct finds no conversations.
+def get_live(panes):
+    """pane_id -> the interactive Claude running in it."""
+    by_pid, live = {p["pane_pid"]: p["pane_id"] for p in panes}, {}
+    for home in [MAIN, *ACCOUNTS.glob("*/")]:
+        for f in home.glob("sessions/*.json"):
+            try:
+                s = json.loads(f.read_text())
+                if s["kind"] != "interactive" or Path(f"/proc/{s['pid']}/comm").read_text().strip() != "claude":
+                    continue
+            except (OSError, ValueError):
+                continue
+            pane = next((by_pid[a] for a in ancestors(s["pid"]) if a in by_pid), None)
+            if pane:
+                live[pane] = s | {"home": home}
+    return live
+
+
+def has_transcript(sid):
+    return any(MAIN.glob(f"projects/*/{sid}.jsonl"))
+
+
+def merge(old, panes, live):
+    """Live tabs win; closed ones are kept until Claude deletes the transcript."""
+    now = {p["key"]: {"id": live[p["pane_id"]]["sessionId"], "cwd": live[p["pane_id"]]["cwd"]} for p in panes if p["pane_id"] in live}
+    ids = {e["id"] for e in now.values()}
+    return {k: e for k, e in ({k: e for k, e in old.items() if e["id"] not in ids} | now).items() if has_transcript(e["id"])}
+
+
+def save(panes, live):
+    old = json.loads(MAP.read_text()) if MAP.exists() else {}
+    new = merge(old, panes, live)
+    if new != old:
+        tmp = MAP.with_suffix(f".{os.getpid()}.tmp")
+        tmp.touch(0o600)
+        tmp.write_text(json.dumps(new, indent=1, ensure_ascii=False))
+        tmp.replace(MAP)
+    return new
+
+
+def reopen_here(tabs, panes, live):
+    me = next((p for p in panes if p["pane_id"] == os.environ.get("TMUX_PANE")), None)
+    if not me:
+        sys.exit("ct: run it in a tmux tab")
+    entry = tabs.get(me["key"])
+    if me["pane_id"] in live:
+        sys.exit("ct: Claude is already running in this tab")
+    if not entry:
+        sys.exit(f"ct: no conversation remembered for {me['key']} (ct list)")
+    if entry["id"] in {s["sessionId"] for s in live.values()}:
+        sys.exit("ct: that conversation is already open in another tab")
+    if Path(entry["cwd"]).is_dir():
+        os.chdir(entry["cwd"])
+    os.execvpe("claude", ["claude", "--resume", entry["id"]], clean_env())
+
+
+def restart(pane, session):
+    """Close an idle Claude and reopen it in place. The tab must outlive it: Claude may be the tab's only process."""
+    tmux("set", "-p", "-t", pane, "remain-on-exit", "on")
+    try:
+        os.kill(session["pid"], signal.SIGTERM)
+        for _ in range(100):
+            if not Path(f"/proc/{session['pid']}").exists():
+                break
+            time.sleep(0.1)
+        else:
+            return "did not close, left as it is"
+        # shortcut: respawn also ends the shell Claude was started from, with its background jobs.
+        r = tmux("respawn-pane", "-k", "-t", pane, "-c", session["cwd"], f"bash -ic {shlex.quote(shlex.quote(os.path.abspath(__file__)) + '; exec bash')}")
+        return "moved to the active account" if r.returncode == 0 else r.stderr.strip()
+    finally:
+        tmux("set", "-p", "-u", "-t", pane, "remain-on-exit")
+
+
+def reopen_all(tabs, panes, live):
+    out = subprocess.run(["omarchy-agent-account-home", "claude"], capture_output=True, text=True, env=clean_env())
+    if out.returncode:
+        sys.exit(f"ct: cannot read the active account: {out.stderr.strip()}")
+    active = Path(out.stdout.strip() or MAIN)
+    ids = {s["sessionId"] for s in live.values()}
+    for p in panes:
+        s, entry = live.get(p["pane_id"]), tabs.get(p["key"])
+        if p["pane_id"] == os.environ.get("TMUX_PANE") or not (s or entry):
+            continue
+        if s and s["home"].resolve() == active.resolve():
+            result = "already on the active account"
+        elif s and s.get("status") != "idle":
+            result = f"left alone: {s.get('status', 'state unknown')}"
+        elif s and not entry:
+            result = "left alone: nothing said in it yet"
+        elif s:
+            result = restart(p["pane_id"], s)
+        elif entry["id"] in ids or p["pane_current_command"] not in SHELLS:
+            result = "left alone: the tab is in use"
+        else:
+            if p["pane_in_mode"] == "1":
+                tmux("copy-mode", "-q", "-t", p["pane_id"])
+            tmux("send-keys", "-t", p["pane_id"], "C-u")
+            tmux("send-keys", "-t", p["pane_id"], shlex.quote(os.path.abspath(__file__)), "Enter")
+            result = "reopened"
+        print(f"{p['key']}: {result}")
+    me = next((p for p in panes if p["pane_id"] == os.environ.get("TMUX_PANE")), None)
+    if me and me["key"] in tabs and me["pane_id"] not in live:
+        reopen_here(tabs, panes, live)
+
+
+def selftest():
+    global has_transcript
+    has_transcript = lambda sid: sid != "deleted"
+    pane = lambda i, w, name: {"pane_id": i, "session_name": "s", "window_index": w, "pane_index": "1", "window_name": name}
+    ps = add_keys([pane("%3", "10", "Work"), pane("%1", "2", "Work"), pane("%2", "3", "Mail")])
+    assert {p["pane_id"]: p["key"] for p in ps} == {"%1": "s: Work #1.1", "%3": "s: Work #2.1", "%2": "s: Mail #1.1"}
+    old = {"s: Old name #1.1": {"id": "a", "cwd": "/"}, "s: Mail #1.1": {"id": "b", "cwd": "/"}, "s: Gone #1.1": {"id": "deleted", "cwd": "/"}}
+    new = merge(old, ps, {"%1": {"sessionId": "a", "cwd": "/x"}})
+    assert new == {"s: Mail #1.1": {"id": "b", "cwd": "/"}, "s: Work #1.1": {"id": "a", "cwd": "/x"}}, new
+    print("ok")
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "here"
+    if cmd == "selftest":
+        return selftest()
+    if cmd not in ("here", "all", "list", "save"):
+        sys.exit(__doc__.strip())
+    panes = get_panes()
+    live = get_live(panes)
+    if not panes and cmd == "save":
+        return
+    tabs = save(panes, live)
+    if cmd == "here":
+        reopen_here(tabs, panes, live)
+    elif cmd == "all":
+        reopen_all(tabs, panes, live)
+    elif cmd == "list":
+        for p in panes:
+            s = live.get(p["pane_id"])
+            print(f"{p['key']}: {s.get('status', 'state unknown') if s else 'closed, ct reopens it' if p['key'] in tabs else '-'}")
+
+
+main()

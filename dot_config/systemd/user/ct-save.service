@@ -1,0 +1,9 @@
+[Unit]
+Description=Remember which Claude Code conversation is in which tmux tab (ct)
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/ct save
+TimeoutStartSec=20
+# A line per run in the journal every minute helps nobody; errors still show.
+LogLevelMax=notice
