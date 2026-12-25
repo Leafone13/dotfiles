@@ -1,0 +1,45 @@
+#!/bin/bash
+# lid-awake on | off | status : shut the lid and the laptop locks but keeps running, screen off and the processor slowed so it stays cool.
+# Only on mains power: unplugged with the lid shut it goes to sleep, so it can't cook in a bag. Also when it is too hot for a minute.
+# Not kept over a reboot: "on" again then. Log: journalctl --user -u lid-awake
+HOT=90 HOT_TURNS=6 TURN=10  # degrees C, how many turns in a row, seconds in a turn
+UNIT=lid-awake.service
+
+temp() { local z; for z in /sys/class/thermal/thermal_zone*; do [[ $(<"$z/type") == x86_pkg_temp ]] && echo $(( $(<"$z/temp") / 1000 )) && return; done; echo 0; }
+# awake? closed mains hot-turns
+awake() { [[ $2 == 1 ]] && ! { [[ $1 == 1 ]] && (( $3 >= HOT_TURNS )); }; }
+
+hold() {
+  local lid=0 was=0 mains hot=0 lock= slow=
+  trap 'kill $lock $slow 2>/dev/null; [[ $was == 1 ]] && omarchy-system-wake' EXIT
+  trap exit TERM INT
+  while :; do
+    omarchy-hw-laptop-closed && lid=1 || lid=0
+    omarchy-power-present && mains=1 || mains=0
+    (( lid && $(temp) >= HOT )) && hot=$((hot + 1)) || hot=0
+    if (( lid != was )); then
+      if (( lid )); then
+        echo "lid shut, $(temp) C"; powerprofilesctl launch -p power-saver sleep infinity & slow=$!
+        omarchy-brightness-display off
+      else
+        echo "lid open, $(temp) C"; kill $slow; slow=; omarchy-system-wake
+      fi
+      was=$lid
+    fi
+    if awake $lid $mains $hot; then
+      [[ $lock ]] || { systemd-inhibit --no-ask-password --what=handle-lid-switch --mode=block --who=lid-awake --why="Working with the lid shut" sleep infinity & lock=$!; }
+    elif [[ $lock ]]; then
+      echo "letting it sleep: mains $mains, $(temp) C"; kill $lock; lock=  # a lid that is shut then suspends at once
+    fi
+    sleep $TURN & wait $!
+  done
+}
+
+case $1 in
+  on) systemctl --user is-active -q $UNIT || systemd-run --user -q --collect --unit=$UNIT --description="Awake with the lid shut" "$(realpath "$0")" hold; sleep 1; "$0" status ;;
+  off) systemctl --user stop $UNIT 2>/dev/null; "$0" status ;;
+  status) systemd-inhibit --list --no-pager | grep -q "^lid-awake" && echo "on: shut the lid, it keeps running" || echo "off: shutting the lid puts it to sleep" ;;
+  hold) hold ;;
+  --selftest) awake 0 1 0 && awake 1 1 5 && ! awake 1 1 6 && ! awake 1 0 0 && ! awake 0 0 0 && (( $(temp) > 10 )) && echo "selftest ok" ;;
+  *) sed -n '2,4p' "$0"; exit 2 ;;
+esac
